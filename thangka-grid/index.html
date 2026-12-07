@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>唐卡起稿 · 度量经格网（原生 JS）</title>
+  <meta name="description" content="依《造像量度经》的唐卡起稿格网工具：选尊像类别、坐立姿与画心尺寸，自动绘制比例格线、部位定位点、头光身光格点与胁侍独立比例。纯原生 JavaScript + SVG，无框架依赖。" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="#f6ecd2" stroke-width="2.2" stroke-linecap="round">
+          <rect x="5" y="5" width="38" height="38" rx="3" opacity="0.85"/>
+          <line x1="17.7" y1="5" x2="17.7" y2="43" opacity="0.7"/>
+          <line x1="30.3" y1="5" x2="30.3" y2="43" opacity="0.7"/>
+          <line x1="5" y1="17.7" x2="43" y2="17.7" opacity="0.7"/>
+          <line x1="5" y1="30.3" x2="43" y2="30.3" opacity="0.7"/>
+          <circle cx="24" cy="24" r="9.5" stroke="#e8c878"/>
+          <circle cx="24" cy="24" r="2.2" fill="#e8c878" stroke="none"/>
+        </svg>
+      </span>
+      <div>
+        <h1>唐卡起稿 · 度量经格网</h1>
+        <p>指量定数 · 格点光轮 · 坐立异制 · 胁侍别格 —— 原生 JS / SVG，不依赖框架</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnDownload" type="button">下载 SVG 格网</button>
+      <button class="btn btn-dark" id="btnPrint" type="button">打印 / 存 PDF</button>
+    </div>
+  </header>
+
+  <main class="layout" id="thangka-app">
+    <!-- 左侧控制 -->
+    <aside class="panel controls" aria-label="起稿设置">
+      <section class="ctrl-section">
+        <h2 class="ctrl-title">一、尊像类别</h2>
+        <div class="cat-cards" id="catCards"><!-- JS 生成 --></div>
+      </section>
+
+      <section class="ctrl-section">
+        <h2 class="ctrl-title">二、姿式</h2>
+        <div class="segmented" id="postureSwitch" role="group" aria-label="坐姿或立姿">
+          <button class="seg-btn active" data-posture="stand" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="4.6" r="2.1"/><path d="M12 7v7m0 0-4.5 7M12 14l4.5 7M8 10.5h8"/></svg>
+            立姿
+          </button>
+          <button class="seg-btn" data-posture="seat" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="2"/><path d="M12 7.5v5m0 0c-3 0-5 1.2-6.5 3.5M12 12.5c3 0 5 1.2 6.5 3.5M5.5 16h13M7 19.5h10"/></svg>
+            坐姿（盘坐）
+          </button>
+        </div>
+        <p class="hint" style="font-size:11.5px;color:var(--ink-soft);margin:8px 2px 0;">
+          坐像双腿盘起，高度改用压缩坐格（经传“坐五掌半”、膝宽“四面加四指”；勉唐口诀“站九坐七”）。
+        </p>
+      </section>
+
+      <section class="ctrl-section">
+        <h2 class="ctrl-title">三、画心尺寸（cm）</h2>
+        <select id="presetSelect" aria-label="画心尺寸预设"></select>
+        <div class="custom-dims">
+          <div class="dim"><span>宽</span><input type="number" id="customW" min="10" max="200" step="0.5" value="40" aria-label="画心宽厘米" /></div>
+          <div class="dim"><span>高</span><input type="number" id="customH" min="10" max="200" step="0.5" value="60" aria-label="画心高厘米" /></div>
+        </div>
+        <div class="field-row">
+          <label for="marginSelect">四周留白</label>
+          <select id="marginSelect">
+            <option value="auto" selected>自动（短边 1.8%）</option>
+            <option value="6">6 mm</option>
+            <option value="10">10 mm</option>
+            <option value="15">15 mm</option>
+            <option value="20">20 mm</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="ctrl-section">
+        <h2 class="ctrl-title">四、格线密度（指）</h2>
+        <select id="stepSelect" aria-label="常规方格间距">
+          <option value="12">疏 · 每 12 指（一怍）</option>
+          <option value="6" selected>中 · 每 6 指（半怍）</option>
+          <option value="3">密 · 每 3 指</option>
+          <option value="1">指格 · 每 1 指（最密）</option>
+        </select>
+      </section>
+
+      <section class="ctrl-section">
+        <h2 class="ctrl-title">五、图层</h2>
+        <div class="check-grid">
+          <label class="check"><input type="checkbox" data-layer="grid" checked /> 常规方格</label>
+          <label class="check"><input type="checkbox" data-layer="lines" checked /> 定数线</label>
+          <label class="check"><input type="checkbox" data-layer="points" checked /> 定位点</label>
+          <label class="check"><input type="checkbox" data-layer="labels" checked /> 部位标注</label>
+          <label class="check"><input type="checkbox" data-layer="halos" checked /> 头光 / 身光</label>
+          <label class="check"><input type="checkbox" data-layer="skeleton" checked /> 起稿骨架</label>
+        </div>
+      </section>
+
+      <section class="ctrl-section">
+        <div class="switch-row">
+          <div>
+            <h2 class="ctrl-title" style="margin-bottom:2px;">六、胁侍小像</h2>
+            <div class="hint">左右各一，独立指量格制，自动避让主尊身光</div>
+          </div>
+          <input type="checkbox" id="attToggle" checked style="width:20px;height:20px;accent-color:var(--cinnabar);cursor:pointer;" aria-label="显示胁侍" />
+        </div>
+      </section>
+    </aside>
+
+    <!-- 中间画布 -->
+    <section class="canvas-card" aria-label="格网画布">
+      <div class="canvas-toolbar">
+        <div class="chips" id="summaryChips"></div>
+        <div class="zoom-tools" role="group" aria-label="缩放">
+          <button id="zoomOut" type="button" aria-label="缩小">−</button>
+          <span id="zoomPct">100%</span>
+          <button id="zoomIn" type="button" aria-label="放大">＋</button>
+          <button id="zoomFit" type="button" style="width:auto;padding:0 10px;font-size:12px;">适应</button>
+        </div>
+      </div>
+      <div class="stage-wrap">
+        <div id="stage">
+          <svg id="svg" viewBox="0 0 400 600" width="400" height="600" aria-label="唐卡度量格网"></svg>
+          <div id="tooltip" hidden></div>
+        </div>
+      </div>
+      <div class="legend" aria-label="图例">
+        <span class="legend-item"><span class="legend-swatch" style="border-top-color:#33455f;opacity:.5;"></span>常规指格</span>
+        <span class="legend-item"><span class="legend-swatch" style="border-top-color:#b3402a;"></span>定数定位线</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#b3402a;"></span>中轴定位点</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#d98a3d;"></span>宽度定位点</span>
+        <span class="legend-item"><span class="legend-swatch" style="border-top-color:#a8812f;"></span>头光 / 身光（格点圆）</span>
+        <span class="legend-item"><span class="legend-swatch" style="border-top-color:#33455f;opacity:.7;"></span>起稿骨架</span>
+        <span class="legend-item"><span class="legend-swatch" style="border-top-color:#3f7a68;"></span>胁侍独立格</span>
+      </div>
+    </section>
+
+    <!-- 右侧数据 -->
+    <aside class="panel info" aria-label="度量数据与说明">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="measure" type="button">度量表</button>
+        <button class="tab-btn" data-tab="layout" type="button">布局计算</button>
+        <button class="tab-btn" data-tab="source" type="button">依据</button>
+      </div>
+      <div class="tab-body">
+        <div class="tab-pane active" id="pane-measure"></div>
+        <div class="tab-pane" id="pane-layout"></div>
+        <div class="tab-pane" id="pane-source"></div>
+      </div>
+    </aside>
+  </main>
+
+  <p class="footer-note">唐卡起稿度量格网 · 依《造像量度经》十/九/八卡体系整理 · 纯原生 JavaScript + SVG · 数据与文献依据见「依据」页</p>
+
+  <script src="app.js"></script>
+</body>
+</html>
